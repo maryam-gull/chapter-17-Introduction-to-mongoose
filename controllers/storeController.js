@@ -2,7 +2,7 @@ const Home = require("../models/home");
 const Favourite = require("../models/favourite");
 
 exports.getIndex = (req, res, next) => {
-  Home.fetchAll()
+  Home.find()
     .then((registeredHomes) => { 
       console.log(registeredHomes); 
       res.render("store/index", {
@@ -14,7 +14,7 @@ exports.getIndex = (req, res, next) => {
     .catch(err => console.log(err));
 };
 exports.getHomes = (req, res, next) => {
-  Home.fetchAll()
+  Home.find()
     .then((registeredHomes) => {
       res.render("store/home-list", {
         registeredHomes: registeredHomes,
@@ -32,9 +32,11 @@ exports.getBookings = (req, res, next) => {
 };
 
 exports.getFavouriteList = (req, res, next) => {
-  Favourite.getFavourites().then((favourites) => {
-    favourites = favourites.map(fav => fav.homeId); // Extract homeIds from favourite objects
-    Home.fetchAll().then((registeredHomes) => {
+  Favourite.find()
+  populate('homeId')
+  .then((favourites) => {
+    favourites = favourites.map(fav => fav.homeId.toString()); 
+    Home.find().then((registeredHomes) => {
       console.log("Favourites:", favourites, "Registered Homes:", registeredHomes);
       const favouriteHomes = registeredHomes.filter((home) =>
         favourites.includes(home._id.toString())
@@ -50,23 +52,29 @@ exports.getFavouriteList = (req, res, next) => {
  
 exports.postAddToFavourite = (req, res, next) => {
   const homeId = req.body.homeId;
-  const fav = new  Favourite(homeId);
-  console.log("Home ID to be added to favourites:", homeId);
-  fav.save().then((result) => {
-    console.log("Home added to favourites successfully", result);
-  }).catch(err => {
-       console.log("Error while marking favourite ",error);
-
-  }).finally(() => {
-        res.redirect("/favourites");
-  }
-    )
-
+  Favourite.findOne({ homeId: homeId }).then((existingFavourite) => {
+    if (existingFavourite) {
+      console.log("Home is already in favourites.");
+      return res.redirect("/favourites");
+    } else {
+    fav = new Favourite({ homeId: homeId });
+    fav.save().then((result) => {
+      console.log("Home added to favourites successfully", result);
+      res.redirect("/favourites");
+    }).catch(err => {
+      console.log("Error while marking favourite ", err);
+      res.redirect("/favourites");
+    });
+  } 
+  })
 };
+
+
+  
 exports.postRemoveFromFavourite = (req, res, next) => {
   const homeId = req.params.homeId;
 
-  Favourite.deleteById(homeId)
+  Favourite.findOneAndDelete({ homeId: homeId })
     .then(() => {
       console.log("Favourite deleted successfully");
       res.redirect("/favourites");

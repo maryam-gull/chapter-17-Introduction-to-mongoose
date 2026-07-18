@@ -29,7 +29,7 @@ exports.getEditHome = (req, res, next) => {
 };
 
 exports.getHostHomes = (req, res, next) => {
-  Home.fetchAll().then(registeredHomes => {
+  Home.find().then(registeredHomes => {
     res.render("host/host-home-list", {
       registeredHomes: registeredHomes,
       pageTitle: "Host Homes List",
@@ -50,18 +50,37 @@ exports.getHostHomes = (req, res, next) => {
 exports.postAddHome = (req, res, next) => {
   const { houseName, price, location, rating, imageUrl, description } = req.body;
 
-  const home = new Home(houseName, price, location, rating, imageUrl, description);
+  const home = new Home({houseName, price, location, rating, imageUrl, description});
 
   home.save().then(() => {
     console.log("Home Saved successfully");
-    res.redirect("/host/host-home-list"); // move inside
+    res.redirect("/host/host-home-list");
   });
 };
 exports.postEditHome = (req, res, next) => {
   const { id, houseName, price, location, rating, imageUrl, description } = req.body;
-  const home = new Home(houseName, price, location, rating, imageUrl, description, id);
-  home.save();
-  res.redirect("/host/host-home-list");
+
+  Home.findById(id)
+    .then((home) => {
+
+      home.houseName = houseName;
+      home.price = price;
+      home.location = location;
+      home.rating = rating;
+      home.imageUrl = imageUrl;
+      home.description = description;
+
+      home.save().then((result) => {
+      console.log("Home updated successfully");
+    })
+    .catch((error) => {
+      console.log("Error while updating home:", error);
+    });
+    res.redirect("/host/host-home-list");
+    })
+    .catch((error) => {
+      console.log("Error while finding home for editing:", error);
+    });
 };
 
 exports.postDeleteHome = (req, res, next) => {
@@ -69,7 +88,7 @@ exports.postDeleteHome = (req, res, next) => {
 
   console.log("Delete ID:", homeId);
 
-  Home.deleteById(homeId)
+  Home.findByIdAndDelete(homeId)
     .then(() => {
       console.log("Redirecting after delete");
       res.redirect("/host/host-home-list");
